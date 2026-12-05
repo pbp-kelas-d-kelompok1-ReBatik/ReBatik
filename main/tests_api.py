@@ -74,6 +74,52 @@ class AuthAPITest(APITestCase):
         self.assertIn("WIB", notif.message)
 
 
+class DeleteAccountAPITest(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="budi", email="budi@example.com", password="Pass-12345-xyz"
+        )
+
+    def test_requires_login(self):
+        response = self.client.post(reverse("api_auth:delete-account"))
+        self.assertIn(response.status_code, (401, 403))
+
+    def test_requires_csrf_when_session(self):
+        client = APIClient(enforce_csrf_checks=True)
+        client.login(username="budi", password="Pass-12345-xyz")
+        self.assertEqual(client.post(reverse("api_auth:delete-account")).status_code, 403)
+        self.assertTrue(User.objects.filter(username="budi").exists())
+
+    def test_delete_then_register_again(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(reverse("api_auth:delete-account"))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username="budi").exists())
+
+        fresh = APIClient()
+        again = fresh.post(reverse("api_auth:register"), {
+            "username": "budi", "email": "budi@example.com",
+            "password1": "Rahasia-9876-abc", "password2": "Rahasia-9876-abc",
+        }, format="json")
+        self.assertEqual(again.status_code, 201)
+
+    def test_superuser_cannot_be_deleted(self):
+        admin = User.objects.create_superuser("admin", "a@example.com", "Pass-12345-xyz")
+        self.client.force_authenticate(user=admin)
+        self.assertEqual(self.client.post(reverse("api_auth:delete-account")).status_code, 403)
+        self.assertTrue(User.objects.filter(username="admin").exists())
+
+    def test_anonymize_frees_username_and_email(self):
+        from main.api_views import _anonymize_user
+
+        _anonymize_user(self.user)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_active)
+        self.assertEqual(self.user.email, "")
+        self.assertNotEqual(self.user.username, "budi")
+        self.assertFalse(User.objects.filter(username="budi").exists())
+
+
 class NotificationAPITest(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="budi", password="Pass-12345-xyz")

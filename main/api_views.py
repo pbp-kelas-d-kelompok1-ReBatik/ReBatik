@@ -13,6 +13,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
+from django.db import transaction
+from django.db.models import ProtectedError
 from django.core.validators import validate_email
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
@@ -345,6 +347,64 @@ def google_login_api(request):
             "created": created,
         },
         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Hapus akun (layar "Atur Akun" di aplikasi mobile)
+# ---------------------------------------------------------------------------
+def _anonymize_user(user):
+    """Cadangan bila akun tidak bisa dihapus karena masih punya riwayat transaksi.
+
+    Pesanan, permintaan upcycling, dan penukaran reward memakai on_delete=PROTECT
+    supaya catatan transaksi tidak hilang. Akun tetap dilepaskan dari identitas
+    pemiliknya: username/email dibebaskan (bisa dipakai mendaftar lagi), tidak
+    bisa login, dan data pribadinya dihapus.
+    """
+    user.notifications.all().delete()
+    user.favorite_batik_motifs.clear()
+    for related in ("profile", "user_settings"):
+        obj = getattr(user, related, None) if hasattr(user, related) else None
+        if obj is not None:
+            obj.delete()
+    user.username = f"akun_dihapus_{user.pk}"
+    user.email = ""
+    user.first_name = ""
+    user.last_name = ""
+    user.is_active = False
+    user.is_staff = False
+    user.set_unusable_password()
+    user.save()
+
+
+@api_view(["POST"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def delete_account_api(request):
+    """Hapus permanen akun yang sedang login.
+
+    Setelah berhasil, username dan email yang sama bisa dipakai mendaftar lagi.
+    Akun superuser tidak bisa dihapus lewat API ini.
+    """
+    user = request.user
+    if user.is_superuser:
+        return Response(
+            {"detail": "Akun admin tidak bisa dihapus lewat aplikasi."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    pk = user.pk
+    with transaction.atomic():
+        try:
+            with transaction.atomic():
+                user.delete()
+        except ProtectedError:
+            # Masih punya riwayat transaksi: lepaskan identitasnya saja.
+            _anonymize_user(User.objects.get(pk=pk))
+    logout(request._request)
+    return Response(
+        {"detail": "Akun berhasil dihapus.", "csrfToken": get_token(request._request)},
+        status=status.HTTP_200_OK,
     )
 
 
