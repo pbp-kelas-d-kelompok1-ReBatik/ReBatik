@@ -131,3 +131,198 @@ class NotificationAPITest(APITestCase):
         self.assertEqual(self.client.post(self.list_url).status_code, 405)
         url = reverse("api_auth:notification-read", args=[self.n1.pk])
         self.assertEqual(self.client.get(url).status_code, 405)
+
+
+class EmailLoginAndRegisterAPITest(APITestCase):
+    """Aplikasi mobile boleh login dengan email dan menyimpan email saat daftar."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="budi", email="Budi@Example.com", password="Pass-12345-xyz"
+        )
+
+    def test_login_with_email(self):
+        response = self.client.post(
+            reverse("api_auth:login"),
+            {"username": "budi@example.com", "password": "Pass-12345-xyz"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["user"]["username"], "budi")
+
+    def test_login_with_email_wrong_password(self):
+        response = self.client.post(
+            reverse("api_auth:login"),
+            {"username": "budi@example.com", "password": "salah"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_register_saves_email(self):
+        response = self.client.post(reverse("api_auth:register"), {
+            "username": "siti", "email": "Siti@Example.com",
+            "password1": "Rahasia-9876-abc", "password2": "Rahasia-9876-abc",
+        }, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(User.objects.get(username="siti").email, "siti@example.com")
+
+    def test_register_rejects_used_or_invalid_email(self):
+        base = {"username": "siti", "password1": "Rahasia-9876-abc",
+                "password2": "Rahasia-9876-abc"}
+        used = self.client.post(
+            reverse("api_auth:register"), {**base, "email": "budi@example.com"},
+            format="json",
+        )
+        self.assertEqual(used.status_code, 400)
+        self.assertIn("email", used.data)
+        bad = self.client.post(
+            reverse("api_auth:register"), {**base, "email": "bukan-email"},
+            format="json",
+        )
+        self.assertEqual(bad.status_code, 400)
+        self.assertFalse(User.objects.filter(username="siti").exists())
+
+
+class PasswordResetAPITest(APITestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # throttle memakai cache
+        self.user = User.objects.create_user(
+            username="budi", email="budi@example.com", password="Pass-12345-xyz"
+        )
+
+    def _code_from_mailbox(self):
+        from django.core import mail
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        return next(line for line in body.splitlines() if "." in line and " " not in line)
+
+    def test_request_sends_code_to_registered_email(self):
+        from django.core import mail
+        response = self.client.post(
+            reverse("api_auth:password-reset"), {"email": "BUDI@example.com"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(mail.outbox[0].to, ["budi@example.com"])
+        self.assertIn(".", self._code_from_mailbox())
+
+    def test_unknown_email_same_response_and_no_mail(self):
+        from django.core import mail
+        response = self.client.post(
+            reverse("api_auth:password-reset"), {"email": "tidak@ada.com"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_invalid_email_rejected(self):
+        response = self.client.post(
+            reverse("api_auth:password-reset"), {"email": "bukan-email"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_confirm_changes_password(self):
+        self.client.post(
+            reverse("api_auth:password-reset"), {"email": "budi@example.com"},
+            format="json",
+        )
+        uid, token = self._code_from_mailbox().split(".", 1)
+        response = self.client.post(
+            reverse("api_auth:password-reset-confirm"),
+            {"uid": uid, "token": token, "new_password": "Baru-98765-qwe"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Baru-98765-qwe"))
+        # kode yang sama tidak bisa dipakai dua kali
+        again = self.client.post(
+            reverse("api_auth:password-reset-confirm"),
+            {"uid": uid, "token": token, "new_password": "Lain-98765-qwe"},
+            format="json",
+        )
+        self.assertEqual(again.status_code, 400)
+
+    def test_confirm_rejects_bad_code_and_weak_password(self):
+        bad = self.client.post(
+            reverse("api_auth:password-reset-confirm"),
+            {"uid": "xx", "token": "salah", "new_password": "Baru-98765-qwe"},
+            format="json",
+        )
+        self.assertEqual(bad.status_code, 400)
+        self.client.post(
+            reverse("api_auth:password-reset"), {"email": "budi@example.com"},
+            format="json",
+        )
+        uid, token = self._code_from_mailbox().split(".", 1)
+        weak = self.client.post(
+            reverse("api_auth:password-reset-confirm"),
+            {"uid": uid, "token": token, "new_password": "123"},
+            format="json",
+        )
+        self.assertEqual(weak.status_code, 400)
+        self.assertIn("new_password", weak.data)
+
+
+class GoogleLoginAPITest(APITestCase):
+    URL_NAME = "api_auth:google"
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def _post(self, info=None, error=None):
+        from unittest import mock
+        patcher = mock.patch(
+            "main.api_views.verify_google_id_token",
+            side_effect=error, return_value=info,
+        )
+        with patcher:
+            return self.client.post(
+                reverse(self.URL_NAME), {"id_token": "tok"}, format="json"
+            )
+
+    def test_creates_new_account(self):
+        response = self._post({
+            "email": "Sari@Gmail.com", "given_name": "Sari", "family_name": "Dewi",
+        })
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.data["created"])
+        user = User.objects.get(email="sari@gmail.com")
+        self.assertEqual(user.username, "sari")
+        self.assertFalse(user.has_usable_password())
+        self.assertTrue(self.client.get(reverse("api_auth:me")).data["is_authenticated"])
+
+    def test_existing_email_logs_in_same_account(self):
+        existing = User.objects.create_user(
+            username="budi", email="budi@gmail.com", password="Pass-12345-xyz"
+        )
+        response = self._post({"email": "budi@gmail.com"})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.data["created"])
+        self.assertEqual(response.data["user"]["id"], existing.pk)
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_username_taken_gets_suffix(self):
+        User.objects.create_user(username="sari", password="Pass-12345-xyz")
+        self._post({"email": "sari@gmail.com"})
+        self.assertTrue(User.objects.filter(username="sari1").exists())
+
+    def test_invalid_token(self):
+        self.assertEqual(self._post(error=ValueError("x")).status_code, 400)
+
+    def test_google_unreachable(self):
+        from main.google_auth import GoogleUnreachable
+        self.assertEqual(self._post(error=GoogleUnreachable("x")).status_code, 503)
+
+    def test_inactive_account_blocked(self):
+        User.objects.create_user(
+            username="budi", email="budi@gmail.com", password="x", is_active=False
+        )
+        self.assertEqual(self._post({"email": "budi@gmail.com"}).status_code, 403)
+
+    def test_missing_token(self):
+        response = self.client.post(reverse(self.URL_NAME), {}, format="json")
+        self.assertEqual(response.status_code, 400)
