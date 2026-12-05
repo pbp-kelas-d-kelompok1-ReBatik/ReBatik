@@ -17,6 +17,7 @@ urlpatterns = [
         name="password-reset-confirm",
     ),
     path("me/", api_views.me, name="me"),
+    path("delete-account/", api_views.delete_account_api, name="delete-account"),
     # Notifikasi (login)
     path("notifications/", api_views.notification_list, name="notification-list"),
     path("notifications/read-all/", api_views.notification_read_all, name="notification-read-all"),
