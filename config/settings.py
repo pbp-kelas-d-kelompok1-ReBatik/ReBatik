@@ -63,6 +63,7 @@ if PRODUCTION and not CLOUDINARY_URL:
 ALLOWED_HOSTS = [
     "localhost",
     "127.0.0.1",
+    "10.0.2.2",  # Android emulator -> localhost komputer (Flutter)
     "alisa-selvia-rebatik.pws.cs.ui.ac.id",
 ]
 
@@ -82,7 +83,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-
+    "rest_framework",
     # ReBatik applications
     "main",
     "marketplace",
@@ -94,7 +95,6 @@ INSTALLED_APPS = [
     "impact_tracker",
     "profiles",
     "landing",
-    "rest_framework",
 ]
 
 
@@ -291,9 +291,38 @@ STORAGES = {
 }
 
 
-# Email console backend: email ditampilkan di terminal.
-# Cocok untuk development dan testing.
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+# Email (kode lupa password dari aplikasi mobile).
+# Default: console, email hanya dicetak di terminal (development/testing).
+# Untuk mengirim email sungguhan, isi di .env lokal atau tab Environs PWS:
+#   EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+#   EMAIL_HOST_USER=alamat@gmail.com
+#   EMAIL_HOST_PASSWORD=<App Password Gmail 16 karakter>
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
+)
+EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = get_environment_bool("EMAIL_USE_TLS", "True")
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_TIMEOUT = 20
+DEFAULT_FROM_EMAIL = os.getenv(
+    "DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "noreply@rebatik.local"
+)
+
+# Kode reset password berlaku 1 jam (bawaan Django 3 hari).
+PASSWORD_RESET_TIMEOUT = 60 * 60
+
+# Masuk dengan Google: Web Client ID dari Google Cloud Console (boleh lebih
+# dari satu, pisahkan dengan koma). HARUS sama dengan GOOGLE_SERVER_CLIENT_ID
+# yang dipakai aplikasi Flutter.
+GOOGLE_CLIENT_IDS = [
+    client_id.strip()
+    for client_id in os.getenv("GOOGLE_CLIENT_IDS", "").split(",")
+    if client_id.strip()
+] or [
+    "1024942341455-1ht4u9e1fdv73d6i253qb4rpbupgh7ts.apps.googleusercontent.com",
+]
 
 
 
