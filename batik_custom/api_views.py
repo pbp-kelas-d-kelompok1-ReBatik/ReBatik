@@ -195,3 +195,20 @@ def order_list(request):
 def order_detail(request, order_id):
     order = get_object_or_404(_own_orders(request.user), pk=order_id)
     return Response(BatikOrderSerializer(order, context={"request": request}).data)
+
+
+@api_view(["POST"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def order_cancel(request, order_id):
+    """Batalkan pesanan sendiri, hanya saat masih menunggu/dikonfirmasi."""
+    order = get_object_or_404(_own_orders(request.user), pk=order_id)
+    if order.status not in ("pending", "confirmed"):
+        return Response(
+            {"detail": f"Pesanan berstatus {order.get_status_display()} tidak bisa dibatalkan."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    # Notifikasi dibuat otomatis oleh BatikOrder.save()
+    order.status = "cancelled"
+    order.save()
+    return Response(BatikOrderSerializer(order, context={"request": request}).data)

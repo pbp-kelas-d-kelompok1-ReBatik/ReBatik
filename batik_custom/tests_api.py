@@ -191,3 +191,17 @@ class BatikCustomAPITest(APITestCase):
         r = client.post(reverse("api_custom:design-list"), self.design_payload, format="json")
         self.assertEqual(r.status_code, 403)
         self.assertEqual(SavedDesign.objects.count(), 0)
+
+    def test_cancel_order(self):
+        self.client.force_login(self.user)
+        r = self.client.post(reverse("api_custom:order-list"), self.order_payload, format="json")
+        url = reverse("api_custom:order-cancel", args=[r.data["id"]])
+        # milik orang lain -> 404
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        # milik sendiri -> berhasil, kedua kali ditolak
+        self.client.force_login(self.user)
+        r = self.client.post(url)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["status"], "cancelled")
+        self.assertEqual(self.client.post(url).status_code, 400)
