@@ -10,32 +10,15 @@ ReBatik adalah platform yang menghadirkan konsep upcycling dengan mengolah pakai
 4. M. Rezky Syahputra (2506614006)
 5. Rani Faizah A (2506624013)
 
-## Daftar Modul Beserta Deskripsi dan Pembagian
+## Daftar Modul Beserta Deskripsi dan Penanggung Jawabnya
 
-### Modul 1: Landing Page & Impact Tracker
-**Deskripsi:** Informasi limbah tekstil, konsep ReBatik, statistik kain yang dialihkan dari limbah
-
-**Penanggung Jawab:** Ausy Dhafa Adhitama
-
-### Modul 2: Batik Custom & Batik Story 
-**Deskripsi:** Pemilihan motif/produk batik, pengajuan desain Batik Story, filosofi motif
-
-**Penanggung Jawab:** Alisa Selvia Saharani
-
-### Modul 3: Marketplace & Drop-Off Point
-**Deskripsi:** Menampilkan produk hasil upcycling yang dapat dibeli serta lokasi pengumpulan kain.
-
-**Penanggung Jawab:** Ahyan Timuardi
-
-### Modul 4: Donasi Kain/Pakaian & Profile
-**Deskripsi:** User dapat mengunggah kain atau pakaian yang sudah tidak digunakan. Profile menampilkan riwayat donasi, pesanan, dan kontribusi user.
-
-**Penanggung Jawab:** Rani Faizah A
-
-### Modul 5: Upcycling Request & Points/Reward
-**Deskripsi:** User dapat memilih kainnya ingin diolah menjadi produk apa dan mendapatkan poin dari aktivitas menyumbangkan kain.
-
-**Penanggung Jawab:** M. Rezky Syahputra
+| Modul | Nama Modul | Deskripsi | Penanggung Jawab |
+|:---:|---|---|---|
+| **Modul&nbsp;1** | Landing Page & Impact Tracker | Menampilkan halaman utama yang memperkenalkan konsep, tujuan, dan manfaat ReBatik dalam mengurangi limbah tekstil. Dilengkapi informasi mengenai permasalahan limbah tekstil, konsep upcycling, serta Impact Tracker yang menyajikan statistik kontribusi pengguna, seperti jumlah kain yang berhasil dialihkan dari limbah. | Ausy Dhafa Adhitama |
+| **Modul&nbsp;2** | Batik Custom & Batik Story | Menyediakan fitur Batik Story untuk mempelajari sejarah, asal-usul, filosofi, dan makna budaya berbagai motif batik Indonesia. Batik Custom memungkinkan pengguna membuat desain berdasarkan gender, style, dan color palette. Sistem memberikan rekomendasi desain yang dapat disesuaikan dengan tone warna berdasarkan color palette pilihan pengguna, kemudian diterapkan pada model pakaian yang tersedia di website ReBatik sehingga pengguna dapat melihat hasil desain dan melakukan pemesanan. Inisiatif di Luar Modul: Mengembangkan fitur autentikasi pengguna (Sign In & Sign Up), meningkatkan tampilan dan fungsionalitas navbar, mengembangkan sistem notifikasi untuk memberikan informasi terkait aktivitas pengguna, serta membuat halaman pengaturan (Settings) untuk mendukung pengelolaan akun dan preferensi pengguna. | Alisa Selvia Saharani |
+| **Modul&nbsp;3** | Marketplace & Drop-Off Point | Menyediakan Marketplace untuk menjelajahi dan membeli berbagai produk hasil upcycling, lengkap dengan informasi produk, gambar, deskripsi, dan harga. Fitur Drop-Off Point membantu pengguna menemukan lokasi pengumpulan kain atau pakaian bekas agar dapat disalurkan dan dimanfaatkan kembali. | Ahyan Timuardi |
+| **Modul&nbsp;4** | Donasi Kain/Pakaian & Profile | Memungkinkan pengguna mengunggah foto dan informasi kain atau pakaian yang ingin didonasikan, termasuk kategori, kondisi, dan deskripsi. Fitur Profile menampilkan informasi akun, riwayat donasi, riwayat pesanan, serta kontribusi pengguna dalam mendukung pengurangan limbah tekstil. | Rani Faizah A |
+| **Modul&nbsp;5** | Upcycling Request & Points/Reward | Memungkinkan pengguna mengajukan permintaan pengolahan kain atau pakaian menjadi produk baru dengan memilih jenis produk yang tersedia. Pengguna juga dapat memantau status pengajuan upcycling. Melalui sistem Points/Reward, pengguna memperoleh poin dari aktivitas donasi kain atau pakaian maupun pengajuan upcycling yang berhasil diselesaikan. Poin yang terkumpul dapat ditukarkan dengan voucher diskon untuk berbelanja berbagai produk di Marketplace ReBatik sebagai bentuk apresiasi atas kontribusi pengguna dalam mengurangi limbah tekstil. | M. Rezky Syahputra |
 
 ## Sumber/Dokumentasi API
 
@@ -90,6 +73,124 @@ Untuk memenuhi kebutuhan data lokasi pengumpulan kain secara spesifik dan terint
 
 Sesuai ketentuan rubrik PBP (minimal 50 data utama saat dideploy ke PWS), aplikasi ReBatik telah dilengkapi dengan dataset inisial yang otomatis diisi ke database saat `python manage.py migrate` dijalankan:
 - **52 Titik Drop-off Point**: Termuat di `marketplace/data/dropoff_points.json`, ter-seed via migrasi `0004_seed_dummy_dropoff_points.py` atau command `python manage.py sync_dropoff_points`.
+
+### 4. API Upcycling dan Rewards
+
+Kedua modul memakai Django REST Framework. Untuk mencoba di Postman atau Flutter, login sekali dan gunakan sesi yang sama untuk panggilan berikutnya.
+
+| Persiapan | Request atau pengaturan | Hasil |
+| --- | --- | --- |
+| Ambil token awal | `GET /api/v1/auth/csrf/` | Simpan cookie `csrftoken` dan nilai `csrfToken` dari JSON. |
+| Login | `POST /api/v1/auth/login/` dengan JSON `{"username":"…","password":"…"}` | Simpan cookie sesi dan CSRF dari respons. Gunakan `csrfToken` terbaru karena login merotasi token. |
+| Panggil endpoint | Kirim cookie dan `Accept: application/json`. Pada `POST` dan `PATCH`, sertakan header `X-CSRFToken`. | Gunakan `application/json` untuk data biasa dan `multipart/form-data` untuk unggahan. |
+
+#### Upcycling
+
+Awalan rute adalah `/api/v1/upcycling/`. Ganti `<id>` dengan UUID dari field `id` pengajuan. [Rute](upcycling/api_urls.py) · [Serializer](upcycling/serializers.py)
+
+| Metode dan rute | Akses dan kondisi | Body atau parameter | Respons sukses |
+| --- | --- | --- | --- |
+| `GET requests/` | Pengguna yang login | — | `200` · Array pengajuan sendiri, terbaru lebih dulu. |
+| `POST requests/` | Pengguna dengan kurang dari 10 pengajuan aktif | Multipart seperti contoh di bawah | `201` · Detail pengajuan dengan status `PENDING_ASSIGNMENT`. |
+| `GET requests/<id>/` | Pemilik | — | `200` · Detail dengan `whatsapp` dan `custom_product` untuk mengisi form edit, serta `fabric_photos`, `reference_photos`, dan `status_timeline`. |
+| `PATCH requests/<id>/` | Pemilik saat `PENDING_ASSIGNMENT` | Field yang berubah, misalnya `{"quantity":2}`. Gunakan multipart untuk menambah foto. | `200` · Detail terbaru. Foto ditambahkan ke koleksi yang sudah ada. |
+| `POST requests/<id>/fabric-handoff/` | Pemilik saat `AWAITING_FABRIC`, sebelum tenggat | `fabric_delivery_method` berupa `DROP_OFF` atau `SELF_SHIP`. `fabric_delivery_location` opsional. | `200` · Rencana penyerahan kain tersimpan. |
+| `POST requests/<id>/approve-quote/` | Pemilik saat `AWAITING_APPROVAL` dan harga tersedia | Tanpa body | `200` · Status menjadi `AWAITING_DELIVERY_DETAILS`. |
+| `POST requests/<id>/product-delivery/` | Pemilik saat `AWAITING_DELIVERY_DETAILS` | `delivery_method` berupa `DROP_OFF` atau `KURIR`, serta `address`. | `200` · Status menjadi `IN_PROGRESS`. |
+| `POST requests/<id>/confirm-completion/` | Pemilik saat `READY` | Tanpa body | `200` · Status menjadi `COMPLETED`. Pengguna memperoleh 150 poin sekali untuk pengajuan ini. |
+| `POST requests/<id>/cancel/` | Pemilik | `{"action":"cancel"}` saat `PENDING_ASSIGNMENT`, `PENDING_REVIEW`, `AWAITING_FABRIC`, atau `INSPECTION`. Untuk menolak harga saat `AWAITING_APPROVAL`, kirim `{"action":"reject_quote"}`. | `200` · Status menjadi `CANCELLED`. |
+| `GET admin/requests/` | Staf | `status` menerima `PENDING_ASSIGNMENT` (default), `PENDING_REVIEW`, atau `IN_PROGRESS`. Gunakan `page` dan `page_size` (default 50, maksimal 100). | `200` · Objek `count`, `next`, `previous`, `results`. Tiap baris memuat `request` dan `artisan_candidates`. |
+| `POST admin/requests/<id>/assign-artisan/` | Staf, untuk pengajuan yang menunggu penugasan | Contoh `{"artisan_id":3}`. Ambil ID profil dari `artisan_candidates`. | `200` · Detail pengajuan dengan status `PENDING_REVIEW`. |
+| `GET artisan/requests/` | Anggota grup `Artisan` dengan profil upcycling | — | `200` · Array pengajuan yang ditugaskan kepada artisan tersebut. |
+| `POST requests/<id>/artisan-action/` | Artisan yang ditugaskan | Objek JSON dengan `action` dan field sesuai tabel aksi di bawah. | `200` · Detail pengajuan setelah transisi. |
+
+**Contoh multipart untuk membuat tote bag dari celana denim.** Di Postman, pilih `POST /api/v1/upcycling/requests/` lalu **Body → form-data**.
+
+| Field | Tipe di Postman | Contoh | Ketentuan |
+| --- | --- | --- | --- |
+| `fabric` | Text | `DENIM` | Jika `OTHER`, isi juga `fabric_other_description`. |
+| `current_item_form` | Text | `PANTS` | Jika `OTHER`, isi juga `current_item_form_other`. |
+| `has_batik_pattern` | Text | `NO` | Pilih `YES`, `NO`, atau `UNSURE`. |
+| `category` | Text | `TAS` | Menentukan pilihan produk. |
+| `product` | Text | `TOTE_BAG` | Harus cocok dengan kategori. Jika `LAINNYA`, isi `custom_product`. |
+| `quantity` | Text | `1` | Bilangan bulat 1–20. |
+| `whatsapp` | Text | `+6281234567890` | Nomor seluler Indonesia. |
+| `fabric_photos` | File | `denim.jpg` | Wajib 1–3 gambar, maksimal 5 MiB per gambar. Ulangi key untuk setiap file. |
+| `reference_photos` | File | `referensi.jpg` | Opsional, hingga 3 gambar, maksimal 5 MiB per gambar. Saat mengedit, foto lama ikut dihitung dalam batas masing-masing jenis. |
+| `fabric_condition` | Text | `LIGHT_DAMAGE` | Opsional. Pilihan lain adalah `GOOD` dan `FAIR`. |
+
+**Aksi artisan**
+
+| Nilai `action` | Status awal | Data tambahan | Status hasil |
+| --- | --- | --- | --- |
+| `review_accept` | `PENDING_REVIEW` | `notes` opsional | `AWAITING_FABRIC` |
+| `review_reject` | `PENDING_REVIEW` | Alasan wajib di `notes` | `REJECTED` |
+| `receive_fabric` | `AWAITING_FABRIC` | Sebelum tenggat penyerahan. `notes` opsional. | `INSPECTION` |
+| `inspection_pass` | `INSPECTION` | Wajib `work_price`. Jika pengguna meminta aksen batik, isi `batik_material_price`. Jika ada biaya tambahan, kirim `additional_fee_type` dan `additional_fee_amount` bersama. | `AWAITING_APPROVAL` |
+| `inspection_reject` | `INSPECTION` | Alasan kain tidak layak wajib di `notes` | `REJECTED` |
+| `mark_ready` | `IN_PROGRESS` | Tanpa field tambahan | `READY` |
+
+#### Rewards
+
+Awalan rute adalah `/api/v1/rewards/`. Ganti `<id>` dengan ID numerik voucher katalog. [Rute](rewards/api_urls.py) · [Serializer](rewards/serializers.py)
+
+| Metode dan rute | Akses | Body atau parameter | Respons sukses |
+| --- | --- | --- | --- |
+| `GET overview/` | Pengguna yang login | — | `200` · Saldo `available_points`, `lifetime_points`, progres level, hingga 5 transaksi terbaru dan 8 voucher pilihan. |
+| `GET history/` | Pemilik transaksi | `type=all` (default), `in`, atau `out`. Contoh `?type=in&page=1`. | `200` · Objek `count`, `next`, `previous`, `results`, dengan 6 transaksi per halaman. |
+| `GET catalog/` | Pengguna yang login | — | `200` · Array voucher aktif dengan stok, biaya poin, dan nominal diskon positif. |
+| `POST catalog/<id>/redeem/` | Pengguna yang login | Tanpa body. Biaya mengikuti voucher katalog. | `201` · `redemption.voucher_code` memuat kode voucher dan `available_points` memuat sisa saldo. |
+| `GET vouchers/` | Pemilik voucher | — | `200` · Array penukaran milik pengguna, termasuk `voucher_code`, `voucher_status`, `points_spent`, dan `discount_value_snapshot` saat ditukar. |
+| `GET admin/vouchers/` | Staf dengan `view_reward` atau `add_reward` | — | `200` · Array voucher katalog, termasuk yang dinonaktifkan. |
+| `POST admin/vouchers/` | Staf dengan `add_reward` | Contoh `{"name":"Voucher Batik","points_required":50,"stock":3,"discount_value":"15000.00"}`. Voucher aktif secara default dan memerlukan diskon positif. Gunakan multipart untuk field `image`. | `201` · Voucher baru beserta `id`. |
+| `GET admin/vouchers/<id>/` | Staf dengan `view_reward`, `add_reward`, atau `change_reward` | — | `200` · Detail voucher untuk staf. |
+| `PATCH admin/vouchers/<id>/` | Staf dengan `change_reward` | Kirim field yang berubah. Contoh `{"is_active":false}` untuk menonaktifkan voucher. | `200` · Detail voucher terbaru. |
+
+#### Batas percobaan dan respons kesalahan
+
+Kuota berikut berlaku per akun. Untuk aksi yang sama, web dan API menggunakan penghitung database yang sama. Pada respons `429`, header `Retry-After` menyatakan waktu tunggu dalam detik.
+
+| Aksi | Batas per 60 detik | Perilaku |
+| --- | --- | --- |
+| Buat pengajuan upcycling | 5 percobaan | Maksimal 10 pengajuan aktif sekaligus. Jika batas jumlah pengajuan aktif tercapai, responsnya `409`. |
+| Edit pengajuan upcycling | 10 percobaan | Kuota edit terpisah dari kuota buat. Pengajuan harus masih menunggu penugasan. |
+| Tukar voucher | 5 percobaan | Periode dimulai pada percobaan pertama. Percobaan gagal ikut dihitung. Di web, membuka pratinjau bebas kuota dan menekan konfirmasi memakai kuota. Saat dibatasi, API mengirim JSON dengan `detail` dan web menampilkan waktu tunggu. |
+
+| Status HTTP | Contoh penyebab | Yang diperiksa klien |
+| --- | --- | --- |
+| `400 Bad Request` | Field tidak valid, filter salah, poin tidak cukup, atau stok voucher habis. | Baca pesan pada nama field atau `detail`. |
+| `403 Forbidden` | Sesi atau token CSRF tidak valid, atau peran tidak memiliki izin. | Periksa sesi login, header CSRF, dan izin akun. |
+| `404 Not Found` | UUID pengajuan milik pengguna lain, atau ID voucher untuk penukaran tidak ditemukan atau sudah nonaktif. | Periksa ID dan akun yang sedang login. |
+| `409 Conflict` | Status upcycling tidak mengizinkan aksi atau kuota pengajuan aktif tercapai. | Muat ulang detail pengajuan sebelum melanjutkan. |
+| `429 Too Many Requests` | Batas percobaan aksi tercapai. | Tunggu sesuai header `Retry-After`. |
+
+| Pengujian lokal | Perintah |
+| --- | --- |
+| Endpoint upcycling untuk pengguna, artisan, dan staf | `python manage.py test upcycling.tests_api -v 2` |
+| Batas penukaran per akun, saldo dan stok saat ditolak, serta kedaluwarsa kuota | `python manage.py test rewards.tests_api.RewardsAPITests.test_redemption_rate_limit_is_per_user_and_expires -v 2` |
+| Kuota bersama untuk konfirmasi web dan penukaran API | `python manage.py test rewards.tests_api.RewardsAPITests.test_api_and_confirmed_web_redemptions_share_one_quota -v 2` |
+
+### 5. API Marketplace dan Drop-Off Point
+
+Dipakai oleh aplikasi Flutter `ReBatik-Mobile`. Base URL: `/api/v1/marketplace/`. Untuk endpoint yang butuh login, siapkan sesi dan CSRF seperti tabel **Persiapan** di bagian 4; request `POST`/`PUT`/`PATCH`/`DELETE` perlu header `X-CSRFToken`.
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| GET | `products/` | Publik | Katalog produk. Query: `q`, `category` (`TAS`/`POUCH`/`PAKAIAN`/`AKSESORIS`), `sort` (`newest`/`price_asc`/`price_desc`), `include_deleted=1` (Artisan/Admin) |
+| POST | `products/` | Artisan/Admin | Tambah produk (validasi sama dengan form web) |
+| GET | `products/{id}/` | Publik | Detail produk |
+| PUT/PATCH | `products/{id}/` | Artisan/Admin | Ubah produk |
+| DELETE | `products/{id}/` | Artisan/Admin | Sembunyikan produk (soft delete) |
+| POST | `products/{id}/restore/` | Artisan/Admin | Tampilkan kembali produk |
+| GET | `categories/` | Publik | Pilihan kategori `{value, label}` |
+| GET | `dropoff-points/` | Publik | Daftar Drop-Off Point. Query: `city`, `q` |
+| GET | `dropoff-points/cities/` | Publik | Daftar kota untuk filter |
+| GET | `dropoff-points/{id}/` | Publik | Detail Drop-Off Point |
+| GET | `orders/` | Login | Riwayat pesanan milik user. Query: `status` |
+| POST | `orders/` | Login | Checkout: `product`, `quantity`, `delivery_method` (`DROP_OFF`/`KURIR`), `dropoff_point` (id) atau `address`, `whatsapp`, `notes`, `voucher_code` |
+| GET | `orders/{uuid}/` | Login (pemilik) | Detail pesanan + riwayat status |
+| POST | `orders/{uuid}/cancel/` | Login (pemilik) | Batalkan pesanan berstatus `PENDING`; stok dan voucher dikembalikan |
+| GET | `vouchers/` | Login | Voucher Rewards yang masih bisa dipakai saat checkout |
 
 ## Jenis/Peran Pengguna Aplikasi
 
@@ -262,3 +363,74 @@ Workflow deployment tidak menjalankan migration database production. Setelah ril
 Sebelum merge, workflow dapat dijalankan manual dari tab **Actions**. Pemicu manual menjalankan tes, membangun CSS, lalu melakukan dry run push ke PWS. Ini memeriksa alur push tanpa memperbarui branch PWS atau melakukan deployment.
 
 Jika PowerShell menampilkan pesan bahwa `npm` tidak bisa dijalankan karena execution policy, gunakan `npm.cmd` sebagai pengganti `npm` pada perintah di atas, misalnya `npm.cmd ci` atau `npm.cmd run tailwind:build`.
+
+## AI Disclosure (Pengungkapan Penggunaan AI)
+
+### 1. Alat AI yang Digunakan
+
+Selama proses pengembangan ReBatik, tim menggunakan beberapa alat berbasis Artificial Intelligence (AI) sebagai alat bantu dalam proses perancangan, pengembangan, pemecahan masalah, dan penyusunan dokumentasi.
+
+| Alat | Penggunaan |
+|------|------------|
+| **ChatGPT (OpenAI)** | Membantu memahami konsep Django, mendiskusikan struktur aplikasi, memberikan saran kode, menjelaskan implementasi Python, HTML, CSS, dan JavaScript, serta membantu menganalisis dan memperbaiki error selama pengembangan. |
+| **Claude (Anthropic)** | Mengeksplorasi ide desain antarmuka (UI/UX), menyusun konsep tampilan halaman, serta memberikan saran implementasi komponen antarmuka, termasuk halaman Impact Tracker. |
+| **CodeRabbit** | Digunakan secara terbatas untuk membantu proses pengujian deployment. |
+| **GitHub AI** | Digunakan secara terbatas untuk membantu proses pengujian deployment. |
+
+### 2. Bentuk Penggunaan AI dalam Pengembangan
+
+Penggunaan AI difokuskan pada beberapa aspek pengembangan ReBatik, yaitu:
+
+- **Perencanaan dan Desain:** Membantu mengeksplorasi ide tampilan halaman, rancangan fitur, serta alur interaksi pengguna sebelum implementasi.
+- **Pengembangan Frontend:** Memberikan referensi struktur HTML, penyesuaian CSS, pengembangan layout responsif, dan interaksi menggunakan JavaScript.
+- **Pengembangan Backend:** Membantu memahami dan mengimplementasikan konsep Django, termasuk Models, Forms, Views, URL Routing, serta pengelolaan data melalui database.
+- **Debugging:** Membantu menganalisis pesan error, memahami traceback, mengidentifikasi kemungkinan penyebab masalah, dan memberikan alternatif penyelesaian.
+- **Dokumentasi:** Membantu menyusun penjelasan teknis dan merapikan dokumentasi penggunaan aplikasi.
+- **Pengujian Deployment:** CodeRabbit dan GitHub AI hanya digunakan untuk membantu proses pengujian deployment, dan tidak digunakan untuk menulis kode atau fitur aplikasi.
+
+### 3. Strategi Penyusunan Prompt
+
+Dalam menggunakan AI, tim menerapkan pendekatan bertahap dan iteratif. AI tidak hanya diberikan instruksi umum untuk membuat keseluruhan aplikasi, tetapi juga diberikan konteks dan permasalahan yang lebih spesifik.
+
+Tahapan yang dilakukan meliputi:
+
+1. Menjelaskan kebutuhan fitur, tujuan implementasi, dan hasil yang diharapkan.
+2. Memberikan konteks berupa potongan kode, struktur folder proyek, tangkapan layar desain, atau pesan error yang ditemukan.
+3. Meminta saran, penjelasan, atau alternatif penyelesaian sesuai permasalahan yang sedang dihadapi.
+4. Meninjau dan menyesuaikan hasil yang diberikan agar sesuai dengan struktur aplikasi ReBatik yang sudah ada.
+5. Melakukan pengujian dan perbaikan secara bertahap apabila implementasi belum berjalan sesuai harapan.
+
+Prompt juga disesuaikan kembali berdasarkan hasil implementasi, terutama ketika saran yang diberikan belum sesuai dengan kebutuhan atau struktur proyek.
+
+### 4. Keterbatasan AI dan Penyesuaian Manual
+
+Hasil yang diberikan AI tidak selalu dapat langsung diterapkan. Beberapa saran memerlukan penyesuaian karena AI tidak selalu memiliki konteks lengkap mengenai struktur proyek, konfigurasi, dependensi, dan implementasi yang telah dibuat sebelumnya.
+
+Beberapa keterbatasan yang ditemukan selama pengembangan antara lain:
+
+- **Integrasi Proyek:** Saran kode terkadang menggunakan nama fungsi, import, URL, atau lokasi template yang berbeda dari struktur aplikasi yang sebenarnya. Oleh karena itu, diperlukan penyesuaian secara manual.
+- **Styling Frontend:** Beberapa saran CSS tidak langsung sesuai dengan stylesheet dan konfigurasi Tailwind CSS yang digunakan. Tim perlu memeriksa kembali pemanggilan stylesheet, selector, serta hasil kompilasi CSS.
+- **Database dan Migration:** Perubahan pada model memerlukan pemeriksaan migration agar struktur database tetap sesuai dengan implementasi model terbaru.
+- **Integrasi JavaScript dan HTML:** Penggunaan ID elemen, selector, dan event handler perlu disesuaikan dengan struktur HTML yang sebenarnya agar interaksi berjalan dengan baik.
+- **Proses Debugging:** Solusi yang diberikan AI tidak selalu langsung menyelesaikan masalah. Beberapa error memerlukan pemeriksaan tambahan terhadap kode dan konfigurasi proyek.
+
+Oleh karena itu, setiap saran yang diperoleh dari AI ditinjau dan disesuaikan kembali oleh tim. Keputusan akhir terkait implementasi, integrasi, dan perbaikan tetap menjadi tanggung jawab tim pengembang.
+
+### 5. Verifikasi dan Pengujian
+
+Implementasi yang memperoleh bantuan AI diperiksa dan diuji kembali dalam lingkungan pengembangan lokal sebelum digunakan sebagai bagian dari aplikasi ReBatik.
+
+Proses verifikasi meliputi:
+
+- Menjalankan pemeriksaan aplikasi menggunakan `python manage.py check`.
+- Menjalankan migration ketika terdapat perubahan pada model database.
+- Menguji pengiriman form dan memastikan data berhasil tersimpan ke database.
+- Memeriksa URL routing dan proses rendering template.
+- Memeriksa tampilan frontend, termasuk pemanggilan CSS dan interaksi JavaScript.
+- Menguji integrasi setiap fitur dengan aplikasi ReBatik secara keseluruhan.
+
+### 6. Transparansi dan Tanggung Jawab Pengembangan
+
+AI digunakan sebagai alat bantu selama proses pengembangan, bukan sebagai pengganti pemahaman dan tanggung jawab tim.
+
+Tim tetap bertanggung jawab dalam meninjau, menyesuaikan, mengintegrasikan, serta menguji hasil implementasi sebelum digunakan dalam aplikasi. Seluruh keputusan akhir mengenai fungsionalitas, desain, dan integrasi kode berada di bawah tanggung jawab tim pengembang.

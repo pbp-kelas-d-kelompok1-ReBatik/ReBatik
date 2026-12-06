@@ -18,4 +18,5 @@ urlpatterns = [
     path("orders/", api_views.order_list, name="order-list"),
     path("orders/<int:order_id>/", api_views.order_detail, name="order-detail"),
     path("orders/<int:order_id>/cancel/", api_views.order_cancel, name="order-cancel"),
+
 ]
