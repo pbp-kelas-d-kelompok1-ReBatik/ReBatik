@@ -240,6 +240,8 @@ class BatikOrder(models.Model):
         ("ewallet", "E-Wallet"),
         ("va", "Virtual Account"),
         ("qris", "QRIS"),
+        ("card", "Kartu Debit / Kredit"),
+        ("cod", "COD (Bayar di Tempat)"),
     ]
 
     STATUS_CHOICES = [
@@ -317,6 +319,10 @@ class BatikOrder(models.Model):
     unit_price = models.PositiveIntegerField(default=250000)
     total_price = models.PositiveIntegerField(default=250000)
 
+    # Voucher suara (mis. "REBATIK MANIS"); persen ditentukan server dari kode.
+    voucher_code = models.CharField(max_length=60, blank=True)
+    discount_percent = models.PositiveSmallIntegerField(default=0)
+
     # Status pesanan
     status = models.CharField(
         max_length=20,
@@ -339,7 +345,8 @@ class BatikOrder(models.Model):
         previous_status = None
         if self.pk:
             previous_status = type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first()
-        self.total_price = self.unit_price * self.quantity
+        subtotal = self.unit_price * self.quantity
+        self.total_price = subtotal - round(subtotal * self.discount_percent / 100)
         super().save(*args, **kwargs)
 
         # Perubahan status melalui admin maupun kode aplikasi akan memberi kabar ke pemilik.
