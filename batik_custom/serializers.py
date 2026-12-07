@@ -17,6 +17,17 @@ FITS = ["regular", "slim", "oversized", "loose"]
 PLACEMENTS = ["all_over", "front", "back", "sleeve", "border"]
 UNITS = ["pcs", "meter"]
 
+# Voucher suara -> persen potongan (harus sama dengan aplikasi mobile).
+VOICE_VOUCHERS = {
+    "REBATIK MANIS": 5,
+    "REBATIK JAYA": 5,
+    "REBATIK ISTIMEWA DIHATI": 10,
+    "REBATIK BANGGA BERBATIK": 10,
+    "REBATIK BERKAH NUSANTARA": 10,
+    "REBATIK INSPIRASI BATIK NUSANTARA": 15,
+    "REBATIK BORONG BAHAGIA": 15,
+}
+
 
 # ---------------------------------------------------------------------------
 # Katalog (read-only)
@@ -201,10 +212,13 @@ class BatikOrderSerializer(serializers.ModelSerializer):
             "recipient_name", "phone", "address", "province", "city",
             "district", "postal_code",
             "payment_method", "payment_method_display",
+            "voucher_code", "discount_percent",
             "unit_price", "total_price", "status", "status_display", "created_at",
         ]
         # Harga, total, status dan waktu ditentukan server, bukan klien.
-        read_only_fields = ["id", "unit_price", "total_price", "status", "created_at"]
+        read_only_fields = [
+            "id", "unit_price", "total_price", "discount_percent", "status", "created_at",
+        ]
 
     def get_palette_name(self, obj):
         return obj.palette.name if obj.palette else ""
@@ -224,6 +238,16 @@ class BatikOrderSerializer(serializers.ModelSerializer):
             )
         return attrs
 
+    def validate_voucher_code(self, value):
+        code = " ".join((value or "").upper().split())
+        if code and code not in VOICE_VOUCHERS:
+            raise serializers.ValidationError("Kode voucher tidak dikenali.")
+        return code
+
     def create(self, validated_data):
         validated_data["unit_price"] = PRODUCT_PRICES[validated_data["product_type"]]
+        # Persen diskon selalu dari tabel server, bukan dari klien.
+        validated_data["discount_percent"] = VOICE_VOUCHERS.get(
+            validated_data.get("voucher_code", ""), 0
+        )
         return BatikOrder.objects.create(**validated_data)
