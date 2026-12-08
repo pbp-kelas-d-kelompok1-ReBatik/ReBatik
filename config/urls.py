@@ -27,6 +27,10 @@ urlpatterns = [
     path('api/v1/marketplace/', include('marketplace.api_urls')),
     path('api/v1/profile/', include('profiles.api_urls')),
     path('api/v1/donasi/', include('donasi.api_urls')),
+    path(
+        'api/v1/impact-tracker/',
+        include('impact_tracker.api_urls'),
+    ),
     path('api-auth/', include('rest_framework.urls')),
 
     # Serve uploaded media files on PWS
