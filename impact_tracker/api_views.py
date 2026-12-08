@@ -1,19 +1,25 @@
 
-from django.http import JsonResponse
-from django.views.decorators.http import require_GET
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.http import require_http_methods
 
 from . import services
 
 
-@require_GET
-def impact_summary(request):
-    """
-    API ringkasan Impact Tracker.
+def add_cors_headers(response):
+    response["Access-Control-Allow-Origin"] = "*"
+    response["Access-Control-Allow-Methods"] = "GET, OPTIONS"
+    response["Access-Control-Allow-Headers"] = "Accept, Content-Type"
+    response["Access-Control-Max-Age"] = "86400"
+    response["Cache-Control"] = "no-store"
+    return response
 
-    Statistik komunitas bersifat publik.
-    Statistik personal hanya tersedia untuk pengguna login.
-    Tidak mengirim data pribadi donatur.
-    """
+
+@require_http_methods(["GET", "OPTIONS"])
+def impact_summary(request):
+
+    # Handle CORS preflight request.
+    if request.method == "OPTIONS":
+        return add_cors_headers(HttpResponse(status=204))
 
     period = request.GET.get(
         "period",
@@ -38,11 +44,9 @@ def impact_summary(request):
     personal = None
 
     if request.user.is_authenticated:
-        personal = services.get_personal_stats(
-            request.user
-        )
+        personal = services.get_personal_stats(request.user)
 
-    return JsonResponse({
+    response = JsonResponse({
         "community": {
             "donations": {
                 "submissions": donation_stats["submissions"],
@@ -84,3 +88,5 @@ def impact_summary(request):
             for item in recent_activity
         ],
     })
+
+    return add_cors_headers(response)

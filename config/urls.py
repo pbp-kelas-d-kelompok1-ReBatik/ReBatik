@@ -15,6 +15,8 @@ urlpatterns = [
     path('donasi/', include('donasi.urls')),
     path('batik_custom/', include('batik_custom.urls')),
     path('impact-tracker/', include('impact_tracker.urls')),
+    path('impact-tracker/', include('impact_tracker.urls')),
+    path('api/v1/impact-tracker/',include('impact_tracker.api_urls'),),
     path('profile/', include('profiles.urls')),
     path('landing/', include('landing.urls')),
 
@@ -27,10 +29,6 @@ urlpatterns = [
     path('api/v1/marketplace/', include('marketplace.api_urls')),
     path('api/v1/profile/', include('profiles.api_urls')),
     path('api/v1/donasi/', include('donasi.api_urls')),
-    path(
-        'api/v1/impact-tracker/',
-        include('impact_tracker.api_urls'),
-    ),
     path('api-auth/', include('rest_framework.urls')),
 
     # Serve uploaded media files on PWS
