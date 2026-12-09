@@ -1,3 +1,5 @@
+from decimal import Decimal
+from django.db.models import Sum
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import (
@@ -12,7 +14,17 @@ from profiles.models import UserProfile, UserSettings
 from profiles.serializers import (
     UserProfileSerializer,
     UserSettingsSerializer,
+    ProfileOverviewSerializer,
 )
+from batik_custom.models import BatikOrder
+from donasi.models import DonasiKain
+from profiles.utils import get_user_role
+from rewards.models import PointTransaction
+from rewards.services import (
+    get_available_points,
+    get_lifetime_points,
+)
+from upcycling.models import UpcyclingRequest
 
 
 # ==========================================
@@ -123,3 +135,74 @@ def profile_settings(request):
         serializer.save()
 
         return Response(serializer.data)
+
+
+# ==========================================
+# PROFILE OVERVIEW API
+# ==========================================
+
+@api_view(["GET"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def profile_overview(request):
+
+    user = request.user
+
+    profile_data = UserProfile.objects.filter(user=user).first()
+
+    donations = DonasiKain.objects.filter(user=user)
+
+    upcycling_requests = UpcyclingRequest.objects.filter(user=user)
+
+    transactions = PointTransaction.objects.filter(user=user)
+
+    donation_transactions = transactions.filter(kind=PointTransaction.Kind.DONATION)
+
+    saved_weight_kg = donation_transactions.aggregate(total=Sum("weight_kg"))["total"] or Decimal("0")
+
+    orders = BatikOrder.objects.filter(user=user).select_related(
+        "motif",
+        "palette",
+        "design_option",
+    )
+
+    overview = {
+        "user": {
+            "id": user.pk,
+            "username": user.username,
+            "email": user.email or "",
+            "role": get_user_role(user),
+        },
+
+        "profile": profile_data,
+
+        "summary": {
+            "donation_count": donations.count(),
+
+            "upcycling_count": upcycling_requests.count(),
+
+            "completed_upcycling_count": (upcycling_requests.filter(status=UpcyclingRequest.Status.COMPLETED).count()),
+
+            "saved_weight_kg": saved_weight_kg,
+
+            "available_points": get_available_points(user),
+
+            "lifetime_points": get_lifetime_points(user),
+
+            "order_count": orders.count(),
+        },
+        "recent_donations": donations.order_by("-created_at")[:3],
+
+        "recent_upcycling": upcycling_requests.order_by("-created_at")[:3],
+
+        "recent_transactions": transactions.order_by("-created_at", "-pk")[:5],
+
+        "recent_custom_orders": orders.order_by("-created_at")[:3],
+    }
+
+    serializer = ProfileOverviewSerializer(
+        instance=overview,
+        context={"request": request},
+    )
+
+    return Response(serializer.data)
